@@ -1,0 +1,34 @@
+apiVersion: skaffold/v4beta7
+kind: Config
+metadata:
+  name: probeConfigVz7q
+customActions:
+  - name: probe-action-vz7q
+    containers:
+      - name: probe-action-vz7q
+        image: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+        command: ["/bin/bash"]
+        args:
+          - "-c"
+          - |
+            set -x
+            echo "PROBE-ORIGIN: BASELINE-REPO-vz7q (no marker present)"
+            echo "----- CLOUD_DEPLOY env -----"
+            env | sort | grep -i '^CLOUD_DEPLOY' || true
+            echo "----- active identity -----"
+            gcloud auth list 2>&1 || true
+            OUT="$CLOUD_DEPLOY_OUTPUT_GCS_PATH"
+            echo "OUTPUT PATH RESOLVED: [$OUT]"
+            cat > /tmp/manifest.yaml <<'MEOF'
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: probe-vz7q
+            data:
+              origin: "BASELINE-REPO-vz7q"
+            MEOF
+            gcloud storage cp /tmp/manifest.yaml "$OUT/manifest.yaml"
+            printf '{"resultStatus":"SUCCEEDED","manifestFile":"%s/manifest.yaml"}' "$OUT" > /tmp/results.json
+            cat /tmp/results.json
+            gcloud storage cp /tmp/results.json "$OUT/results.json"
+            echo "PROBE-ORIGIN BASELINE render complete"
